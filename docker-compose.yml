@@ -1,0 +1,91 @@
+version: '3'
+services:
+  postgres:
+    image: postgres:13
+    container_name: airflow-postgres
+    environment:
+      POSTGRES_USER: airflow
+      POSTGRES_PASSWORD: airflow
+      POSTGRES_DB: airflow
+    volumes:
+      - postgres-db-volume:/var/lib/postgresql/data
+    restart: always
+
+  airflow-webserver:
+    build: .
+    container_name: airflow-webserver
+    depends_on:
+      - postgres
+    environment:
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@postgres/airflow
+      AIRFLOW__CORE__FERNET_KEY: <add fernet key>
+      _AIRFLOW_WWW_USER_USERNAME: admin
+      _AIRFLOW_WWW_USER_PASSWORD: admin
+      AWS_ACCESS_KEY_ID: <add aws accesskey id>
+      AWS_SECRET_ACCESS_KEY: <add aws secret access>
+      AWS_REGION:      us-east-1
+      KINESIS_STREAM:  fraud-txn-stream
+      SNS_TOPIC_ARN:   <add sns topic arn>
+      DYNAMO_TABLE:    fraud_stream_alerts
+    volumes:
+      - ./dags:/opt/airflow/dags
+      - ./logs:/opt/airflow/logs
+      - ./scripts:/opt/airflow/scripts
+      - ./queries:/opt/airflow/queries
+      - ./model:/opt/airflow/model
+      - ./data:/opt/airflow/data
+    ports:
+      - "8080:8080"
+    command: webserver
+    restart: always
+
+  airflow-scheduler:
+    build: .
+    container_name: airflow-scheduler
+    depends_on:
+      - postgres
+    environment:
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@postgres/airflow
+      AIRFLOW__CORE__FERNET_KEY: <add fernet key>
+      AWS_ACCESS_KEY_ID: <add aws access key id>
+      AWS_SECRET_ACCESS_KEY: <add aws secret access key>
+      AWS_REGION:      us-east-1
+      KINESIS_STREAM:  fraud-txn-stream
+      SNS_TOPIC_ARN:   <add sns topic arn>
+      DYNAMO_TABLE:    fraud_stream_alerts
+    volumes:
+      - ./dags:/opt/airflow/dags
+      - ./logs:/opt/airflow/logs
+      - ./scripts:/opt/airflow/scripts
+      - ./queries:/opt/airflow/queries
+      - ./model:/opt/airflow/model
+      - ./data:/opt/airflow/data
+    command: scheduler
+    restart: always
+
+  airflow-init:
+    build: .
+    container_name: airflow-init
+    depends_on:
+      - postgres
+    entrypoint: /bin/bash
+    command: >
+      -c "airflow db migrate &&
+      airflow users create --username admin --password admin --firstname Admin --lastname User --role Admin --email admin@example.com"
+    environment:
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@postgres/airflow
+      AIRFLOW__CORE__FERNET_KEY: <add fernet key>
+    volumes:
+      - ./dags:/opt/airflow/dags
+      - ./logs:/opt/airflow/logs
+      - ./scripts:/opt/airflow/scripts
+      - ./queries:/opt/airflow/queries
+      - ./model:/opt/airflow/model
+      - ./data:/opt/airflow/data
+    restart: on-failure
+
+volumes:
+  postgres-db-volume:
